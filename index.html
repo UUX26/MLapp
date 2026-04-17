@@ -1,0 +1,113 @@
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SceneSpeak 随身口语搭子</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8fafc; font-family: -apple-system, sans-serif; display:flex; justify-content:center; }
+    .recording { animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+  </style>
+</head>
+<body class="p-4 w-full h-full max-w-md">
+  <div class="w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 flex flex-col h-[90vh]">
+    <div class="bg-indigo-600 text-white p-6 pb-8 text-center rounded-b-3xl z-20">
+      <h1 class="text-2xl font-bold mb-2">🎬 SceneSpeak</h1>
+      <select id="langSelect" class="mt-4 bg-indigo-700/50 border border-indigo-400 text-white rounded-full px-4 py-2 outline-none">
+        <option value="en">🇺🇸 英语</option>
+        <option value="ja">🇯🇵 日语</option>
+        <option value="ko">🇰🇷 韩语</option>
+      </select>
+    </div>
+
+    <div class="p-6 space-y-6 flex-grow overflow-y-auto">
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-4">
+        <div class="text-xs text-slate-400 mb-1">我说 (中文)：</div>
+        <div id="userInput" class="text-slate-700 text-lg">按住麦克风说话...</div>
+      </div>
+      
+      <div id="translationOutput" class="text-indigo-900 font-bold text-xl mb-3"></div>
+      <div id="movieQuote" class="text-sm text-slate-600 italic"></div>
+    </div>
+
+    <div class="p-6 bg-white flex justify-center pb-6 z-30 border-t">
+      <button id="recordBtn" class="bg-indigo-600 text-white rounded-full w-16 h-16 flex items-center justify-center shadow-lg hover:bg-indigo-700 focus:outline-none">
+        <svg class="w-8 h-8 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const recordBtn = document.getElementById('recordBtn');
+    const userInput = document.getElementById('userInput');
+    const translationOutput = document.getElementById('translationOutput');
+    const langSelect = document.getElementById('langSelect');
+    const movieQuote = document.getElementById('movieQuote');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isRecording = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-CN';
+      
+      recognition.onstart = function() {
+        isRecording = true;
+        recordBtn.classList.add('bg-red-500', 'recording');
+        userInput.textContent = '...在听...';
+      };
+
+      recognition.onresult = function(event) {
+        const text = event.results[0][0].transcript;
+        userInput.textContent = text;
+        translateText(text, langSelect.value);
+      };
+
+      recognition.onend = function() {
+        isRecording = false;
+        recordBtn.classList.remove('bg-red-500', 'recording');
+      };
+    } else {
+      userInput.textContent = "抱歉，你的浏览器不支持语音识别。请使用 Chrome。";
+    }
+
+    recordBtn.addEventListener('click', () => {
+      if (recognition && !isRecording) recognition.start();
+    });
+
+    async function translateText(text, lang) {
+      try {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=zh-CN|${lang}`);
+        const data = await res.json();
+        const translated = data.responseData.translatedText;
+        translationOutput.textContent = translated;
+        
+        const mockQuotes = {
+          en: '"May the Force be with you." - Star Wars',
+          ja: '「逃げちゃダメだ」 - EVA',
+          ko: '"어차피 우리가 다 죽어" - Squid Game'
+        };
+        movieQuote.textContent = mockQuotes[lang] || '';
+        
+        speakText(translated, lang);
+      } catch(e) {
+        translationOutput.textContent = "Error: Check connection.";
+      }
+    }
+
+    function speakText(text, lang) {
+      if (!window.speechSynthesis) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voiceLangs = { 'en': 'en-US', 'ja': 'ja-JP', 'ko': 'ko-KR' };
+      utterance.lang = voiceLangs[lang] || 'en-US';
+      window.speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+</html>
